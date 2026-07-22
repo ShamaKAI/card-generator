@@ -311,6 +311,11 @@ async function loadCards(date) {
         var resp = await fetch('/api/cards?date=' + encodeURIComponent(date));
         var data = await resp.json();
 
+        if (!resp.ok) {
+            showToast('加载失败');
+            return;
+        }
+
         thumbList.innerHTML = '';
 
         if (data.cards.length === 0) {
@@ -320,7 +325,7 @@ async function loadCards(date) {
         }
 
         data.cards.forEach(function (card, idx) {
-            var div = document.createElement('div');
+            let div = document.createElement('div');
             div.className = 'thumb-item';
             div.innerHTML = '<img src="' + card.url + '" alt="' + card.id + '" loading="lazy">';
             div.onclick = function () {
