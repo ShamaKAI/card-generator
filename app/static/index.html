@@ -309,12 +309,11 @@ async function loadCards(date) {
 
     try {
         var resp = await fetch('/api/cards?date=' + encodeURIComponent(date));
-        var data = await resp.json();
-
         if (!resp.ok) {
             showToast('加载失败');
             return;
         }
+        var data = await resp.json();
 
         thumbList.innerHTML = '';
 

@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 from datetime import datetime
 
 from fastapi import FastAPI, Request
@@ -46,22 +47,14 @@ async def generate(request: Request):
     date_dir = os.path.join(DATA_DIR, today)
     os.makedirs(date_dir, exist_ok=True)
 
-    # Determine next card number for today
-    existing = [f for f in os.listdir(date_dir) if f.startswith("card_") and f.endswith(".png")]
-    nums = []
-    for f in existing:
-        try:
-            nums.append(int(f[5:8]))
-        except ValueError:
-            pass
-    next_num = max(nums) + 1 if nums else 1
-    card_id = f"card_{next_num:03d}"
+    # Generate unique timestamp-based ID (avoids race condition from directory scanning)
+    now = datetime.now()
+    card_id = f"card_{now.strftime('%H%M%S')}_{int(now.timestamp() * 1000) % 1000:03d}"
 
     output_path = os.path.join(date_dir, f"{card_id}.png")
     result = generate_card(text, output_path)
 
     # Update metadata
-    now = datetime.now()
     meta_path = os.path.join(date_dir, "metadata.json")
     metadata: list[dict] = []
     if os.path.exists(meta_path):
@@ -141,6 +134,10 @@ async def list_dates():
 @app.get("/data/{date_str}/{filename}")
 async def serve_card(date_str: str, filename: str):
     """Serve a generated card image file."""
+    if not re.match(r'^\d{4}-\d{2}-\d{2}$', date_str):
+        return JSONResponse({"error": "Invalid date"}, status_code=400)
+    if not re.match(r'^card_\d{6}_\d{3}\.png$', filename):
+        return JSONResponse({"error": "Invalid filename"}, status_code=400)
     fp = os.path.join(DATA_DIR, date_str, filename)
     if not os.path.exists(fp):
         return JSONResponse({"error": "Not found"}, status_code=404)
