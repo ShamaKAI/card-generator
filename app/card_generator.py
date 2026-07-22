@@ -60,15 +60,24 @@ def draw_gradient(draw: ImageDraw.Draw, w: int, h: int, c_from: str, c_to: str) 
 
 
 def load_font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
-    """Load a CJK-capable font, falling back to Pillow default."""
+    """Load a CJK-capable font, falling back to Pillow default.
+
+    Uses Noto Serif CJK SC (serif/KaiTi-like for Chinese, serif Latin glyphs
+    similar to Times New Roman for English).
+    """
+    # Bundled font — works on all platforms (including Railway Linux)
+    bundled = os.path.join(BASE_DIR, "app", "static", "font.otf")
+
+    paths = [bundled]
+
     if os.name == "nt":
-        paths = [
+        paths += [
             "C:/Windows/Fonts/msyh.ttc",
             "C:/Windows/Fonts/simhei.ttf",
             "C:/Windows/Fonts/simsun.ttc",
         ]
     else:
-        paths = [
+        paths += [
             "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
             "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
             "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
