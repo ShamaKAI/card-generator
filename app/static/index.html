@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>三两步 — 卡片生成器</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+    font-family: "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", sans-serif;
+    background: #f0f2f5;
+    color: #333;
+    min-height: 100vh;
+}
+
+.container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 24px;
+}
+
+/* ── Date picker ── */
+.date-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+}
+.date-bar label {
+    font-size: 14px;
+    color: #666;
+    font-weight: 600;
+}
+.date-bar input[type="date"] {
+    padding: 6px 12px;
+    border: 1px solid #d0d5dd;
+    border-radius: 8px;
+    font-size: 14px;
+    outline: none;
+    font-family: inherit;
+}
+.date-bar input[type="date"]:focus {
+    border-color: #667eea;
+    box-shadow: 0 0 0 2px rgba(102,126,234,0.2);
+}
+
+/* ── Input row ── */
+.input-row {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 24px;
+    align-items: stretch;
+}
+.input-row textarea {
+    flex: 1;
+    min-height: 100px;
+    padding: 14px 16px;
+    border: 1px solid #d0d5dd;
+    border-radius: 10px;
+    font-size: 15px;
+    line-height: 1.6;
+    resize: vertical;
+    font-family: inherit;
+    outline: none;
+}
+.input-row textarea:focus {
+    border-color: #667eea;
+    box-shadow: 0 0 0 2px rgba(102,126,234,0.2);
+}
+#generateBtn {
+    padding: 14px 28px;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: transform 0.1s, box-shadow 0.2s, opacity 0.2s;
+    font-family: inherit;
+}
+#generateBtn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 14px rgba(102,126,234,0.4);
+}
+#generateBtn:active {
+    transform: scale(0.98);
+}
+#generateBtn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+}
+
+/* ── Main area ── */
+.main-area {
+    display: flex;
+    gap: 24px;
+    align-items: flex-start;
+}
+
+/* ── Card preview (left, centered) ── */
+.preview-section {
+    flex: 1;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+}
+.preview-card {
+    width: 100%;
+    max-width: 420px;
+    aspect-ratio: 3 / 4;
+    background: #e8eaed;
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 2px 16px rgba(0,0,0,0.08);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.preview-card img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+.preview-placeholder {
+    color: #999;
+    font-size: 15px;
+    text-align: center;
+    padding: 40px;
+}
+
+/* ── Thumbnail sidebar (right, vertical scroll) ── */
+.thumb-sidebar {
+    width: 140px;
+    flex-shrink: 0;
+}
+.thumb-sidebar h3 {
+    font-size: 13px;
+    color: #888;
+    margin-bottom: 10px;
+    font-weight: 500;
+}
+.thumb-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 600px;
+    overflow-y: auto;
+}
+.thumb-item {
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    border-radius: 8px;
+    overflow: hidden;
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: border-color 0.2s;
+    background: #e8eaed;
+    flex-shrink: 0;
+}
+.thumb-item:hover {
+    border-color: #667eea;
+}
+.thumb-item.active {
+    border-color: #667eea;
+    box-shadow: 0 0 0 3px rgba(102,126,234,0.25);
+}
+.thumb-item img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* ── Toast notification ── */
+.toast {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #333;
+    color: #fff;
+    padding: 10px 24px;
+    border-radius: 20px;
+    font-size: 14px;
+    z-index: 999;
+    opacity: 0;
+    transition: opacity 0.3s;
+    pointer-events: none;
+}
+.toast.show { opacity: 1; }
+
+/* ── Empty state ── */
+.empty-hint {
+    color: #999;
+    font-size: 13px;
+    text-align: center;
+    padding: 20px 0;
+}
+</style>
+</head>
+<body>
+<div class="container">
+    <!-- Date picker — top left -->
+    <div class="date-bar">
+        <label for="datePicker">&#x1F4C5;</label>
+        <input type="date" id="datePicker">
+    </div>
+
+    <!-- Input row — textarea + generate button -->
+    <div class="input-row">
+        <textarea id="textInput" placeholder="输入文本...&#10;&#10;支持 # 标题&#10;空行用于分段"></textarea>
+        <button id="generateBtn" onclick="generateCard()">生成卡片</button>
+    </div>
+
+    <!-- Main area — preview + thumbnails -->
+    <div class="main-area">
+        <div class="preview-section">
+            <div class="preview-card" id="previewCard">
+                <div class="preview-placeholder">点击缩略图查看卡片</div>
+            </div>
+        </div>
+        <div class="thumb-sidebar">
+            <h3 id="thumbTitle">今日卡片</h3>
+            <div class="thumb-list" id="thumbList">
+                <div class="empty-hint">暂无卡片</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+const datePicker = document.getElementById('datePicker');
+const textInput = document.getElementById('textInput');
+const generateBtn = document.getElementById('generateBtn');
+const previewCard = document.getElementById('previewCard');
+const thumbList = document.getElementById('thumbList');
+const thumbTitle = document.getElementById('thumbTitle');
+const toast = document.getElementById('toast');
+
+// ── Init ──
+const today = new Date().toISOString().split('T')[0];
+datePicker.value = today;
+loadCards(today);
+
+// ── Date picker change ──
+datePicker.addEventListener('change', function () {
+    loadCards(this.value);
+});
+
+// ── Toast helper ──
+function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add('show');
+    setTimeout(function () { toast.classList.remove('show'); }, 2000);
+}
+
+// ── Generate card ──
+async function generateCard() {
+    var text = textInput.value.trim();
+    if (!text) {
+        showToast('请输入文本内容');
+        return;
+    }
+
+    generateBtn.disabled = true;
+    generateBtn.textContent = '生成中...';
+
+    try {
+        var resp = await fetch('/api/generate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: text }),
+        });
+
+        if (!resp.ok) {
+            var err = await resp.json();
+            showToast(err.error || '生成失败');
+            return;
+        }
+
+        var data = await resp.json();
+        showToast('卡片已生成！');
+        textInput.value = '';
+
+        // Reset to today and reload
+        datePicker.value = today;
+        await loadCards(today);
+
+        // Show the new card in preview
+        showPreview(data.url);
+    } catch (e) {
+        showToast('网络错误，请重试');
+    } finally {
+        generateBtn.disabled = false;
+        generateBtn.textContent = '生成卡片';
+    }
+}
+
+// ── Load cards for a date ──
+async function loadCards(date) {
+    thumbTitle.textContent = date === today ? '今日卡片' : date + ' 卡片';
+
+    try {
+        var resp = await fetch('/api/cards?date=' + encodeURIComponent(date));
+        var data = await resp.json();
+
+        thumbList.innerHTML = '';
+
+        if (data.cards.length === 0) {
+            thumbList.innerHTML = '<div class="empty-hint">暂无卡片</div>';
+            previewCard.innerHTML = '<div class="preview-placeholder">暂无卡片</div>';
+            return;
+        }
+
+        data.cards.forEach(function (card, idx) {
+            var div = document.createElement('div');
+            div.className = 'thumb-item';
+            div.innerHTML = '<img src="' + card.url + '" alt="' + card.id + '" loading="lazy">';
+            div.onclick = function () {
+                showPreview(card.url);
+                var items = document.querySelectorAll('.thumb-item');
+                items.forEach(function (el) { el.classList.remove('active'); });
+                div.classList.add('active');
+            };
+            thumbList.appendChild(div);
+
+            // Auto-select first card
+            if (idx === 0) {
+                div.classList.add('active');
+                showPreview(card.url);
+            }
+        });
+    } catch (e) {
+        showToast('加载失败');
+    }
+}
+
+// ── Show preview ──
+function showPreview(url) {
+    previewCard.innerHTML = '<img src="' + url + '" alt="卡片预览">';
+}
+</script>
+</body>
+</html>
